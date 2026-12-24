@@ -262,7 +262,6 @@ impl Explorer {
             .renaming
             .as_ref()
             .map(|r| (Arc::clone(&r.name), (r.input.clone(), r.problem)));
-        let single = self.selection.len() <= 1;
         let unread = self
             .current_path()
             .map(Path::to_path_buf)
@@ -278,7 +277,7 @@ impl Explorer {
                 let is_selected = self.selection.contains(&entry.name);
                 let state = TileState {
                     selected: is_selected,
-                    cursor: self.cursor == Some(ix) && !(single && is_selected),
+                    cursor: self.cursor == Some(ix),
                     focused,
                     exact: laid.exact.get(ix).copied().unwrap_or(false),
                     size: (cell.w, cell.h),

@@ -587,9 +587,6 @@ impl Explorer {
             return Vec::new();
         };
         let cursor = self.cursor;
-        // Skip the cursor ring when the only selected item is the cursor, to avoid doubling the
-        // selection background.
-        let single = self.selection.len() <= 1;
         let visible = names_in(&entries, range.clone());
         let flash = self.copy_flash_flags(&visible, cx);
         let images = self.media_for(&entries, range.clone(), false, cx);
@@ -613,7 +610,7 @@ impl Explorer {
                     .filter(|(name, _)| *name == entry.name)
                     .map(|(_, rename)| rename.clone());
                 let is_selected = self.selection.contains(&entry.name);
-                let is_cursor = cursor == Some(ix) && !(single && is_selected);
+                let is_cursor = cursor == Some(ix);
                 let check = self
                     .display
                     .show_checkboxes
@@ -1064,7 +1061,6 @@ impl Explorer {
         let tile = self.tile();
         let marks = self.marks(&entries, &names, start..end, images, tile.icon, cx);
         let cursor = self.cursor;
-        let single = self.selection.len() <= 1;
         let renaming = self
             .renaming
             .as_ref()
@@ -1077,7 +1073,7 @@ impl Explorer {
                         let entry = &entries[ix];
                         let k = ix - start;
                         let is_selected = self.selection.contains(&entry.name);
-                        let is_cursor = cursor == Some(ix) && !(single && is_selected);
+                        let is_cursor = cursor == Some(ix);
                         let rename_input = renaming
                             .as_ref()
                             .filter(|(name, _)| *name == entry.name)
@@ -1687,8 +1683,7 @@ impl Explorer {
             .map(|renaming| (renaming.input.clone(), renaming.problem));
         let snippet = hit.snippet.clone().filter(|_| rename.is_none());
         let is_selected = self.hit_selected(ix, hit);
-        // As in a folder's rows: no ring when the cursor is the only selected item.
-        let is_cursor = cursor == Some(ix) && !(is_selected && self.search_selected_count() <= 1);
+        let is_cursor = cursor == Some(ix);
         let check = self
             .display
             .show_checkboxes

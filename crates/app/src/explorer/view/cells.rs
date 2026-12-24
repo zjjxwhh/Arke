@@ -66,9 +66,8 @@ pub(crate) fn shown_file_name(path: &Path, show_ext: bool) -> SharedString {
 }
 
 /// A list row's highlight: its selection background, cursor ring, hover wash and drop target.
-/// It stays [`theme::row_wash_inset`] inside the row at the top and bottom, so neighbouring
-/// highlighted rows keep a gap, as in File Explorer (#448), while the whole row stays the pointer
-/// target. It lies under the row's content and follows the row's hover and the drag over it
+/// Only the highlight extends across the compact row boundary, never the pointer target.
+/// It lies under the row's content and follows the row's hover and the drag over it
 /// through the row's `group`; `drop_ok` is the row's own answer to that drag (`None`: the row
 /// isn't a drop target).
 pub(in crate::explorer) fn row_wash(
@@ -79,14 +78,14 @@ pub(in crate::explorer) fn row_wash(
     focused: bool,
     drop_ok: Option<Rc<Cell<bool>>>,
 ) -> gpui::Div {
-    let inset = theme::row_wash_inset();
+    let (top, bottom) = theme::row_wash_insets();
     div()
         .debug_selector(move || format!("row-wash-{ix}"))
         .absolute()
         .left_0()
         .right_0()
-        .top(inset)
-        .bottom(inset)
+        .top(top)
+        .bottom(bottom)
         .rounded(theme::r_row())
         .border_1()
         .border_color(if is_cursor && focused {
@@ -109,16 +108,14 @@ pub(in crate::explorer) fn row_wash(
 /// tells copies apart, so each one flashes anew.
 pub(in crate::explorer) fn copy_flash(serial: u64, tile: bool) -> impl IntoElement {
     use gpui::AnimationExt as _;
-    let inset = theme::row_wash_inset();
+    let (top, bottom) = theme::row_wash_insets();
     div()
         .debug_selector(|| "copy-flash".to_owned())
         .absolute()
         .left_0()
         .right_0()
         .when(tile, |d| d.top_0().bottom_0().rounded(theme::r_8()))
-        .when(!tile, |d| {
-            d.top(inset).bottom(inset).rounded(theme::r_row())
-        })
+        .when(!tile, |d| d.top(top).bottom(bottom).rounded(theme::r_row()))
         .with_animation(
             ("copy-flash", usize::try_from(serial).unwrap_or(0)),
             gpui::Animation::new(crate::motion::FLASH),

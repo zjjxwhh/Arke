@@ -517,16 +517,22 @@ pub fn list_inset() -> Pixels {
     by_room(12., 16., 20.)
 }
 
-/// How far a list row's highlight (selection, hover, cursor ring, drop target) stays inside the
-/// row at its top and bottom, so neighbouring highlighted rows show a gap, as in File Explorer
-/// (2 px there). The whole row is still the pointer target. A compact row (21 px) keeps 1 px: 2 px
-/// would leave a 17 px highlight, shorter than the name's line.
-pub fn row_wash_inset() -> Pixels {
-    by_room(1., 2., 2.)
+/// Whether file rows use Explorer's compact spacing.
+pub fn compact_rows() -> bool {
+    ROOM.load(Ordering::Relaxed) == 0
 }
 
-/// Corner radius of a list row's highlight. A compact row's highlight (19 px) takes a smaller one
-/// so its sides keep some straight edge, as a standard row's do.
+/// Compact highlights overlap by 1 px: a 22 px frame on a 21 px pitch at 100%.
+/// Match the fixed border_1 stroke even when the interface scale changes.
+pub fn row_wash_insets() -> (Pixels, Pixels) {
+    if compact_rows() {
+        (px(0.), px(-1.))
+    } else {
+        (s_2(), s_2())
+    }
+}
+
+/// Corner radius of a list row's highlight.
 pub fn r_row() -> Pixels {
     by_room(6., 8., 8.)
 }

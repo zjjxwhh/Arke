@@ -4,18 +4,17 @@
 
 //! The file list's insets (#448), after File Explorer: the rows (and the column header over
 //! them) start a little in from the sidebar, so a marquee started beside it starts in empty
-//! space, and a row's highlight stays inside the row so neighbouring highlights keep a gap.
+//! space. Compact highlights overlap by 1 px while other densities leave a gap.
 
 use super::*;
 use crate::settings::{Density, SettingsStore};
 use crate::theme;
 use gpui::{Bounds, Modifiers, MouseButton, Pixels, point, px};
 
-/// Each density with the rows' left inset from the paper's edge and the highlight's inset at
-/// the top and bottom of its row.
+/// Each density with the rows' left inset from the paper's edge and the highlight's top inset.
 const DENSITIES: [(Density, f32, f32); 3] = [
     (Density::Standard, 16., 2.),
-    (Density::Compact, 12., 1.),
+    (Density::Compact, 12., 0.),
     (Density::Comfortable, 20., 2.),
 ];
 
@@ -47,20 +46,26 @@ fn open_list(cx: &mut TestAppContext) -> (Entity<Explorer>, &mut VisualTestConte
     (view, cx)
 }
 
-/// Rows keep their height (pitch); their highlight is as wide as the row but inset at its top
-/// and bottom, so two neighbouring highlights show a gap of twice the inset. The rows start the
-/// density's inset in from the paper's left edge, which touches the sidebar.
 #[gpui::test]
-fn row_highlights_are_inset_and_rows_start_in_from_the_sidebar(cx: &mut TestAppContext) {
+fn row_highlights_follow_density_without_changing_pitch(cx: &mut TestAppContext) {
     let (view, cx) = open_list(cx);
     for (density, inset, wash) in DENSITIES {
         set_density(cx, density);
         assert_eq!(theme::list_inset(), px(inset), "{density:?}");
-        assert_eq!(theme::row_wash_inset(), px(wash), "{density:?}");
+        let bottom = if density == Density::Compact {
+            -1.
+        } else {
+            wash
+        };
         let pitch = f32::from(view.update(cx, |v, _| v.row_height()));
         let paper = drawn(cx, "paper");
         let (row0, row1) = (drawn(cx, "row-0"), drawn(cx, "row-1"));
         let (wash0, wash1) = (drawn(cx, "row-wash-0"), drawn(cx, "row-wash-1"));
+        if density == Density::Compact {
+            assert_eq!(pitch, 21.);
+            assert_eq!(theme::r_row(), px(6.));
+            assert!(near(wash0.size.height, 22.));
+        }
         assert!(near(row0.size.height, pitch), "{density:?}: {row0:?}");
         assert!(near(row1.top() - row0.top(), pitch), "{density:?}");
         assert!(
@@ -75,11 +80,11 @@ fn row_highlights_are_inset_and_rows_start_in_from_the_sidebar(cx: &mut TestAppC
             "{density:?}: {wash0:?} in {row0:?}"
         );
         assert!(
-            near(row0.bottom() - wash0.bottom(), wash),
+            near(row0.bottom() - wash0.bottom(), bottom),
             "{density:?}: {wash0:?} in {row0:?}"
         );
         assert!(
-            near(wash1.top() - wash0.bottom(), 2. * wash),
+            near(wash1.top() - wash0.bottom(), wash + bottom),
             "{density:?}: gap between highlights"
         );
     }
@@ -104,12 +109,11 @@ fn the_header_lines_up_with_the_inset_rows(cx: &mut TestAppContext) {
 }
 
 /// The left inset is empty space: a click there selects nothing (and clears the selection), a
-/// marquee starts there. The gap between two highlights is still part of the rows: a click in it
-/// selects the row above it.
+/// marquee starts there. The last pixel of each row belongs to that row.
 #[gpui::test]
 fn the_left_inset_is_empty_space(cx: &mut TestAppContext) {
     let (view, cx) = open_list(cx);
-    for (density, inset, wash) in DENSITIES {
+    for (density, inset, _) in DENSITIES {
         set_density(cx, density);
         let list = view.update(cx, |v, _| v.list_bounds_for_test());
         let row0 = drawn(cx, "row-0");
@@ -119,11 +123,8 @@ fn the_left_inset_is_empty_space(cx: &mut TestAppContext) {
             beside(0.).x > list.left(),
             "{density:?}: inside the list {list:?}"
         );
-        // In the gap below row 2's highlight: still row 2.
-        let gap = point(
-            row0.left() + px(200.),
-            row0.top() + row * 3. - px(wash / 2.),
-        );
+        // Just inside the bottom of row 2.
+        let gap = point(row0.left() + px(200.), row0.top() + row * 3. - px(1.));
         cx.simulate_click(gap, Modifiers::none());
         assert_eq!(
             view.update(cx, |v, _| selected_names(v)).len(),
